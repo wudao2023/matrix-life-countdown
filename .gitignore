@@ -1,0 +1,9 @@
+frame_*.png
+gif_check_30.png
+live_check.png
+build/
+dist/
+*.exe
+*.scr
+*.gif
+*.png

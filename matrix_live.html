@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<!-- saved from url=(0107)file:///C:/Users/29062/Downloads/%E7%94%9F%E5%91%BD%E5%80%92%E8%AE%A1%E6%97%B6%E5%A3%81%E7%BA%B8%20(3).html -->
+<html lang="zh-CN"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>生命倒计时 · Matrix</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; font-family: "Consolas", "Courier New", monospace; }
+  canvas#rain { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+
+  .overlay {
+    position: absolute; inset: 0; z-index: 2;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #33ff66; text-align: center;
+    text-shadow: 0 0 12px #00ff44, 0 0 30px rgba(0,255,68,.5);
+  }
+  .title { font-size: 22px; letter-spacing: 6px; opacity: .85; margin-bottom: 8px; }
+  .subtitle { font-size: 14px; letter-spacing: 3px; opacity: .55; margin-bottom: 40px; }
+
+  .row { display: flex; gap: 40px; flex-wrap: wrap; justify-content: center; }
+  .unit { min-width: 150px; }
+  .num { font-size: 96px; font-weight: bold; line-height: 1; font-variant-numeric: tabular-nums; }
+  .label { font-size: 16px; letter-spacing: 4px; margin-top: 10px; opacity: .75; }
+
+  .meta { margin-top: 48px; font-size: 14px; opacity: .6; line-height: 1.9; letter-spacing: 1px; }
+  .meta b { color: #9fffbf; font-weight: normal; }
+
+  .bar-wrap { width: min(720px, 80vw); margin-top: 36px; }
+  .bar-label { display: flex; justify-content: space-between; font-size: 13px; opacity: .7; margin-bottom: 8px; letter-spacing: 2px; }
+  .bar { height: 10px; background: rgba(0,255,68,.12); border: 1px solid rgba(0,255,68,.35); }
+  .bar > i { display: block; height: 100%; background: #00ff44; box-shadow: 0 0 10px #00ff44; transition: width 1s linear; }
+
+  .tip { position: absolute; bottom: 20px; right: 24px; font-size: 12px; opacity: .35; letter-spacing: 2px; z-index: 3; }
+</style>
+</head>
+<body style="cursor: auto;">
+<canvas id="rain" width="1604" height="761" data-doubao-translate-traverse-mark="1"></canvas>
+
+<div class="overlay" data-doubao-translate-traverse-mark="1">
+  <div class="title" data-doubao-translate-traverse-mark="1">LIFE COUNTDOWN · 生命倒计时</div>
+  <div class="subtitle" data-doubao-translate-traverse-mark="1">FROM 43 TO 80 · 自 43 岁倒数至 80 岁</div>
+
+  <div class="row" data-doubao-translate-traverse-mark="1">
+    <div class="unit" data-doubao-translate-traverse-mark="1"><div class="num" id="d" data-doubao-translate-traverse-mark="1">13456</div><div class="label" data-doubao-translate-traverse-mark="1">天 DAYS</div></div>
+    <div class="unit" data-doubao-translate-traverse-mark="1"><div class="num" id="h" data-doubao-translate-traverse-mark="1">11</div><div class="label" data-doubao-translate-traverse-mark="1">时 HRS</div></div>
+    <div class="unit" data-doubao-translate-traverse-mark="1"><div class="num" id="m" data-doubao-translate-traverse-mark="1">12</div><div class="label" data-doubao-translate-traverse-mark="1">分 MIN</div></div>
+    <div class="unit" data-doubao-translate-traverse-mark="1"><div class="num" id="s" data-doubao-translate-traverse-mark="1">09</div><div class="label" data-doubao-translate-traverse-mark="1">秒 SEC</div></div>
+  </div>
+
+  <div class="bar-wrap" data-doubao-translate-traverse-mark="1">
+    <div class="bar-label" data-doubao-translate-traverse-mark="1"><span data-doubao-translate-traverse-mark="1">已走过 43 → 80</span><span id="pct" data-doubao-translate-traverse-mark="1">0.43%</span></div>
+    <div class="bar" data-doubao-translate-traverse-mark="1"><i id="bar" style="width: 0.425731%;"></i></div>
+  </div>
+
+  <div class="meta" data-doubao-translate-traverse-mark="1">
+    出生 <b data-doubao-translate-traverse-mark="1">1983-10-10</b>　·　目标 <b data-doubao-translate-traverse-mark="1">2063-10-10（80 岁）</b><br data-doubao-translate-traverse-mark="1">
+    当前年龄 <b id="age" data-doubao-translate-traverse-mark="1">43</b> 岁　·　剩余寿命段 <b id="remain" data-doubao-translate-traverse-mark="1">13456</b> 天
+  </div>
+</div>
+
+<div class="tip" data-doubao-translate-traverse-mark="1">按 F11 全屏 · 双击隐藏面板可看纯数字雨</div>
+
+<script data-doubao-translate-traverse-mark="1">
+  // ===== 可改配置 =====
+  const BIRTH = new Date(1983, 9, 10, 0, 0, 0);       // 1983-10-10
+  const TARGET = new Date(2063, 9, 10, 0, 0, 0);    // 2063-10-10 满80岁
+  // ==================
+
+  // ---------- Matrix 数字雨 ----------
+  const canvas = document.getElementById('rain');
+  const ctx = canvas.getContext('2d');
+  const chars = 'アイウエオカキクケコサシスセソタチツテトナニヌネノ0123456789ABCDEF<>{}[]/\\=+*#$%&';
+  let columns, drops, fontSize = 16;
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    columns = Math.floor(canvas.width / fontSize);
+    drops = Array(columns).fill(0).map(() => Math.random() * -50);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  function drawRain() {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.font = fontSize + 'px monospace';
+    for (let i = 0; i < columns; i++) {
+      const ch = chars[Math.floor(Math.random() * chars.length)];
+      const x = i * fontSize;
+      const y = drops[i] * fontSize;
+      // 头部亮绿，拖尾暗绿
+      ctx.fillStyle = '#00ff44';
+      ctx.fillText(ch, x, y);
+      drops[i]++;
+      if (y > canvas.height && Math.random() > 0.975) drops[i] = 0;
+    }
+  }
+  setInterval(drawRain, 50);
+
+  // ---------- 倒计时 ----------
+  const elD = document.getElementById('d');
+  const elH = document.getElementById('h');
+  const elM = document.getElementById('m');
+  const elS = document.getElementById('s');
+  const elPct = document.getElementById('pct');
+  const elBar = document.getElementById('bar');
+  const elAge = document.getElementById('age');
+  const elRemain = document.getElementById('remain');
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  function update() {
+    const now = new Date();
+    const diff = TARGET - now;
+
+    if (diff <= 0) {
+      elD.textContent = '0'; elH.textContent = '00'; elM.textContent = '00'; elS.textContent = '00';
+      elPct.textContent = '100%'; elBar.style.width = '100%';
+      return;
+    }
+
+    const totalSec = Math.floor(diff / 1000);
+    const d = Math.floor(totalSec / 86400);
+    const h = Math.floor((totalSec % 86400) / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+
+    elD.textContent = d;
+    elH.textContent = pad(h);
+    elM.textContent = pad(m);
+    elS.textContent = pad(s);
+
+    // 43岁起点：2026-10-10（满43岁）
+    const start43 = new Date(2026, 9, 10, 0, 0, 0);
+    const total = TARGET - start43;
+    const passed = now - start43;
+    const pct = Math.max(0, Math.min(100, (passed / total) * 100));
+    elPct.textContent = pct.toFixed(2) + '%';
+    elBar.style.width = pct + '%';
+
+    // 当前周岁
+    let age = now.getFullYear() - BIRTH.getFullYear();
+    const bdThis = new Date(now.getFullYear(), BIRTH.getMonth(), BIRTH.getDate());
+    if (now < bdThis) age--;
+    elAge.textContent = age;
+    elRemain.textContent = d;
+  }
+  update();
+  setInterval(update, 1000);
+
+  // 双击隐藏/显示面板
+  let hidden = false;
+  document.addEventListener('dblclick', () => {
+    hidden = !hidden;
+    document.querySelector('.overlay').style.opacity = hidden ? '0' : '1';
+    document.querySelector('.overlay').style.transition = 'opacity .4s';
+  });
+</script></body></html>
